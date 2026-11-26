@@ -1,0 +1,23 @@
+VENV := venv
+PYTHON := $(VENV)/bin/python
+PIP := $(VENV)/bin/pip
+PYTEST := $(VENV)/bin/pytest
+
+.PHONY: setup test smoke regression clean
+
+setup:
+	python3 -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install -r requirements.txt
+
+test:
+	$(PYTEST)
+
+smoke:
+	$(PYTEST) -m smoke --browser=chrome --env=staging --headless
+
+regression:
+	$(PYTEST) -m regression --browser=chrome --env=staging --headless
+
+clean:
+	rm -rf reports/ .pytest_cache/ __pycache__/
