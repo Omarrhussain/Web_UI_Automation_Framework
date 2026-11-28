@@ -1,12 +1,12 @@
-VENV := venv
-PYTHON := $(VENV)/bin/python
-PIP := $(VENV)/bin/pip
-PYTEST := $(VENV)/bin/pytest
+VENV := Web_UI_Automation
+PYTHON := $(Web_UI_Automation)/bin/python
+PIP := $(Web_UI_Automation)/bin/pip
+PYTEST := $(Web_UI_Automation)/bin/pytest
 
 .PHONY: setup test smoke regression clean
 
 setup:
-	python3 -m venv $(VENV)
+	python3 -m venv $(Web_UI_Automation)
 	$(PIP) install --upgrade pip
 	$(PIP) install -r requirements.txt
 
