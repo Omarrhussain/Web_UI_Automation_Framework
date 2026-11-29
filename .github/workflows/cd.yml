@@ -1,0 +1,98 @@
+name: CD - Cross-Browser Regression & Report Deployment
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target environment (dev, staging, prod)"
+        required: true
+        default: "staging"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  e2e-regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [ chrome, firefox ]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Create venv & install dependencies
+        run: |
+          python -m venv venv
+          ./venv/bin/pip install --upgrade pip
+          ./venv/bin/pip install -r requirements.txt
+
+      - name: Run Full Suite (${{ matrix.browser }})
+        run: |
+          ./venv/bin/pytest --browser=${{ matrix.browser }} \
+                 --env=${{ github.event.inputs.env || 'staging' }} \
+                 --headless \
+                 --html=reports/${{ matrix.browser }}-report.html \
+                 --self-contained-html
+
+      - name: Upload Browser Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.browser }}
+          path: reports/
+
+  deploy-pages:
+    needs: e2e-regression
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download All Reports
+        uses: actions/download-artifact@v4
+        with:
+          path: public-reports/
+
+      - name: Build Report Portal Index
+        run: |
+          cat << 'EOF' > public-reports/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head><meta charset="UTF-8"><title>Automation Test Reports</title></head>
+          <body style="font-family: system-ui, sans-serif; max-width: 720px; margin: 3rem auto;">
+            <h1>UI Automation Execution Reports</h1>
+            <p>Select a browser report from the latest pipeline run:</p>
+            <ul>
+              <li><a href="report-chrome/chrome-report.html">Chrome Regression Report</a></li>
+              <li><a href="report-firefox/firefox-report.html">Firefox Regression Report</a></li>
+            </ul>
+          </body>
+          </html>
+          EOF
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public-reports/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

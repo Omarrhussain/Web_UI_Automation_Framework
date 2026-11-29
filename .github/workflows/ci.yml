@@ -1,0 +1,34 @@
+name: CI - Pull Request Smoke Validation
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  smoke-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Create venv & install dependencies
+        run: |
+          python -m venv venv
+          ./venv/bin/pip install --upgrade pip
+          ./venv/bin/pip install -r requirements.txt
+
+      - name: Run Smoke Suite
+        run: ./venv/bin/pytest -m smoke --browser=chrome --env=staging --headless
+
+      - name: Upload Failure Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-failure-reports
+          path: reports/
